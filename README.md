@@ -7,7 +7,7 @@ Your own music streaming server. Point it at a folder with music and listen in t
 ## What it does
 
 - **Streams your files** as they are, or converted to Opus or AAC when you are away from home. The next track is prepared ahead, with optional crossfade and even loudness.
-- **AI Shuffle** orders a playlist so that neighbouring tracks sound alike. A mood slider, radio and daily mixes work on the same analysis.
+- **AI Shuffle** orders a playlist so that neighbouring tracks share sound and mood. It listens to the audio and reads the lyrics, so a song about losing someone does not land next to a party track on the same beat. A mood slider, radio and daily mixes work on the same analysis.
 - **Search by description**, such as "quiet piano for the evening", using a sound model that runs on your own server.
 - **Lyrics**, from the file, from an `.lrc` file next to it, or from LRCLIB if you turn that on.
 - **Accounts** with invite links, two roles and separate permissions for uploading, editing and downloading.
@@ -22,7 +22,7 @@ Your own music streaming server. Point it at a folder with music and listen in t
 
 ## Install
 
-You need a 64-bit Intel, AMD or ARM machine. 2 GB of memory is enough to stream; allow 3 GB if you want search by description.
+You need a 64-bit Intel, AMD or ARM machine. 2 GB of memory is enough to stream; allow 3 GB if you want search by description and mood from lyrics.
 
 After installing, **open the address straight away and create the administrator account**. Until you do, anyone who can reach the address could.
 
@@ -113,9 +113,10 @@ Set `TRUST_PROXY=true` as well. Without it every listener looks like they are at
 ## Your files and your privacy
 
 - StreamGenius only reads your music folders. Edits to titles and covers are kept in its database, and uploads go to a separate folder.
-- Sound analysis runs on your server. Your music is never sent anywhere, and the usage reports of the library that runs the sound model are switched off.
-- The sound model (LAION CLAP) is downloaded once from Hugging Face. Without it everything works except search by description, and AI Shuffle uses the simpler built-in analysis.
-- Fetching lyrics (LRCLIB) and identifying untagged files (AcoustID, needs a free key) are off until you turn them on. Lyrics send the artist, title, album and length; identifying sends a fingerprint of the sound.
+- Sound analysis and reading lyrics for mood run on your server. Your music is never sent anywhere, and the usage reports of the library that runs the sound model are switched off.
+- Two models are downloaded once from Hugging Face: LAION CLAP for sound (200 MB) and a multilingual text model for lyrics (280 MB). Without the first there is no search by description, and AI Shuffle uses the simpler built-in analysis. Without the second, mood comes from sound alone. Each can be turned off in the settings.
+- Mood from lyrics is a hint, not a verdict: irony and slang can fool it. It works best when most tracks have lyrics.
+- Fetching lyrics (LRCLIB) and identifying untagged files (AcoustID, needs a free key) are off until you turn them on. Lyrics send the artist, title, album and length of every track that has no lyrics of its own; identifying sends a fingerprint of the sound.
 
 ## Backup
 

@@ -4,7 +4,7 @@ import { copyFileSync, createReadStream, existsSync, rmSync, statSync } from 'no
 import { readdir, rename, stat, statfs, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { analyseAll, analysisProgress, analysisState, stopHelpers } from './analysis.ts'
+import { analyseAll, analysisProgress, analysisState, stopHelpers, recheckWords } from './analysis.ts'
 import { config, dataDir, VERSION } from './config.ts'
 import { all, one, openDb, run, sqlite } from './db.ts'
 import { fail, idOf, parse } from './http.ts'
@@ -79,7 +79,8 @@ export async function adminRoutes(app: FastifyInstance) {
     saveSettings(b)
     if (b.watch !== undefined) refreshWatcher()
     if (b.cacheLimitGb) await trimCache()
-    if (b.analyse || b.analysisPaused === false) void analyseAll()
+    if (b.lyrics) recheckWords()
+    if (b.analyse || b.lyrics || b.lyricMood || b.analysisPaused === false) void analyseAll()
     return getSettings()
   })
   app.post('/api/folders', async (req) => addFolder(parse(z.object({ path: z.string().trim().min(1, 'Enter a folder.') }), req.body).path))

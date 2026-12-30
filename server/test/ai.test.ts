@@ -69,3 +69,39 @@ test('AcoustID answers are read, preferring a proper album', async () => {
     releasegroups: [{ title: 'Hits', type: 'Album', secondarytypes: ['Compilation'] }, { id, title: 'Real', type: 'Album' }] }] }] })).toEqual({ score: 0.95, title: 'Yes', artist: 'A & B', album: 'Real', group: id })
   expect(bestMatch({ results: [] })).toBeNull()
 })
+
+test('lyrics keep grief and partying apart, even on the same beat', async () => {
+  const { gapFn, smoothOrder } = await import('../src/ai.ts')
+  const same = (i: number) => Float32Array.from({ length: 8 }, (_, d) => (d ? 0.02 * Math.sin(i * d) : 1))
+  const grief = [0.8, 0.05, 0.1, 0.05], party = [0.05, 0.8, 0.1, 0.05]
+  const pts = Array.from({ length: 12 }, (_, i) => ({ id: i, bpm: 90, energy: 60, artistId: i, v: same(i), words: i % 2 ? party : grief }))
+  const jumps = (o: number[]) => o.slice(1).filter((id, i) => id % 2 !== o[i] % 2).length
+  expect(jumps(smoothOrder(pts))).toBe(1)
+  const gap = gapFn(pts), none = { ...pts[0], words: null }
+  expect(gap(pts[0], pts[2])).toBeLessThan(gap(pts[0], none)); expect(gap(pts[0], none)).toBeLessThan(gap(pts[0], pts[1]))
+})
+
+test('lyrics are cut into passages without notes and repeats', async () => {
+  const { passages, wordsMood, WORDS_SIZE } = await import('../src/mood.ts')
+  expect(passages('[Instrumental]')).toEqual([])
+  const p = passages(`[Chorus]\n${'one two three four five\n'.repeat(3)}${Array.from({ length: 60 }, (_, i) => `w${i}`).join(' ')}`)
+  expect(p).toHaveLength(2); expect(p[0].startsWith('one two three four five w0')).toBe(true); expect(p.join(' ')).not.toContain('Chorus')
+  const m = wordsMood(new Float32Array(WORDS_SIZE).fill(0.03)); expect(m.reduce((a, b) => a + b)).toBeCloseTo(1)
+})
+
+test('changing a track or turning on online lyrics looks at the lyrics again', async () => {
+  const { run, one } = await import('../src/db.ts'), t = await by(), n = () => one<any>('SELECT count(*) n FROM lyric_moods')!.n
+  run('DELETE FROM lyric_moods')
+  run(`INSERT INTO lyric_moods (track_id, model, scores) VALUES (?, 'none/none', '[1,0,0,0]'), (?, 'none/none', NULL)`, t.a.id, t.b.id)
+  const { recheckWords } = await import('../src/analysis.ts')
+  recheckWords(); expect(n()).toBe(1)
+  await admin('PATCH', `/api/tracks/${t.a.id}`, { title: 'a', artist: 'Someone' }); expect(n()).toBe(0)
+})
+
+test('lyrics of another release are used without their timing', async () => {
+  const { sameSong } = await import('../src/online.ts')
+  const x = (o: object) => ({ trackName: 'Śnieg (Remastered)', artistName: 'Żywioł', duration: 200, syncedLyrics: '[00:01.00]a', plainLyrics: 'a', ...o }), t = { title: 'Śnieg', artist: 'żywioł', duration: 201 }
+  expect(sameSong([x({})], t)).toEqual({ synced: '[00:01.00]a', plain: 'a' })
+  expect(sameSong([x({ duration: 260 })], t)).toEqual({ synced: null, plain: 'a' })
+  expect(sameSong([x({ artistName: 'Ktoś inny' }), x({ trackName: 'Śnieg II' })], t)).toBeNull()
+})

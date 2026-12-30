@@ -1,9 +1,10 @@
-import { MODEL } from './config.ts'
 import { Worker } from 'node:worker_threads'
 import { all, one, run } from './db.ts'
 import { getSettings } from './settings.ts'
 import { onScanned } from './library.ts'
-
+import { passages, wordsMood } from './mood.ts'
+import { lyricsFor } from './online.ts'
+import { MODEL, WORDS_MODEL } from './config.ts'
 
 class Helper {
   worker: Worker | null = null
@@ -35,10 +36,11 @@ export const stopHelpers = () => Promise.all([sound.stop(), language.stop()])
 export const buf = (v: Float32Array) => Buffer.from(v.buffer, v.byteOffset, v.byteLength)
 export const vec = (b: Buffer) => { const v = new Float32Array(b.length >> 2); Buffer.from(v.buffer).set(b); return v }
 
-export const model = { state: 'idle' as 'idle' | 'loading' | 'ready' | 'unavailable', problem: null as string | null, retryAt: 0 }
+const fresh = () => ({ state: 'idle' as 'idle' | 'loading' | 'ready' | 'unavailable', problem: null as string | null, retryAt: 0 })
+export const model = fresh(), wordsModel = fresh()
 export const analysisState = { running: false, perTrackMs: 0 }
 
-async function withModel<T>(fn: () => Promise<T>): Promise<T | null> {
+async function withModel<T>(fn: () => Promise<T>, model: ReturnType<typeof fresh>): Promise<T | null> {
   if (Date.now() < model.retryAt) return null
   if (model.state !== 'ready') model.state = 'loading'
   try { const v = await fn(); Object.assign(model, { state: 'ready', problem: null }); return v }
@@ -51,11 +53,44 @@ async function withModel<T>(fn: () => Promise<T>): Promise<T | null> {
   }
 }
 
-export const embedText = (q: string) => withModel(() => language.call<Float32Array>({ op: 'text', q }))
+export const embedText = (q: string) => withModel(() => language.call<Float32Array>({ op: 'text', q }), model)
 
 const nextTrack = () => one<{ id: number; path: string; duration: number; analysis: string }>(`SELECT id, path, duration, analysis FROM tracks WHERE analysis = 'pending' ORDER BY id LIMIT 1`)
 const nextEmbedding = () => one<{ id: number; path: string; duration: number }>(
   `SELECT t.id, t.path, t.duration FROM tracks t LEFT JOIN embeddings e ON e.track_id = t.id WHERE t.analysis = 'done' AND (e.track_id IS NULL OR e.model <> ?) ORDER BY t.id LIMIT 1`, MODEL)
+
+// --- the mood of lyrics ---
+const WEEK = 7 * 86_400_000
+const nextWords = () => one<{ id: number }>(`SELECT t.id FROM tracks t LEFT JOIN lyric_moods m ON m.track_id = t.id
+  WHERE t.analysis = 'done' AND (m.track_id IS NULL OR m.model <> ? OR (m.scores IS NULL AND m.checked_at < ?)) ORDER BY m.checked_at, t.id LIMIT 1`, WORDS_MODEL, Date.now() - WEEK)
+/** Reads one track's lyrics. False when there is nothing to do for now. */
+async function readWords(): Promise<boolean> {
+  if (!getSettings().lyricMood || Date.now() < wordsModel.retryAt) return false
+  const t = nextWords()
+  if (!t) return false
+  const keep = (scores: number[] | null, at = Date.now()) => run('INSERT OR REPLACE INTO lyric_moods (track_id, model, scores, checked_at) SELECT id, ?, ?, ? FROM tracks WHERE id = ?', WORDS_MODEL, scores && JSON.stringify(scores.map((x) => Math.round(x * 1000) / 1000)), at, t.id)
+  try {
+    const l = await lyricsFor(t.id), parts = l ? passages(l.plain ?? l.lines.map((x) => x.text).join('\n')) : []
+    const asked = getSettings().lyrics && (!l || l.source === 'lrclib')
+    if (parts.length) {
+      const v = await withModel(() => language.call<Float32Array>({ op: 'meaning', parts }), wordsModel)
+      if (!v) return false
+      keep(wordsMood(v))
+    } else {
+      // Asked but got no answer at all: the service was out of reach, so try again in an hour, not in a week.
+      const answered = !asked || !!l || !!one('SELECT 1 FROM lyrics WHERE track_id = ?', t.id)
+      keep(null, answered ? Date.now() : Date.now() - WEEK + 3_600_000)
+    }
+    // LRCLIB is free and run by volunteers. Go easy on it.
+    if (asked) await new Promise((r) => setTimeout(r, 250))
+  } catch (e) {
+    if ((e as Error).message === 'Stopped.') return false
+    keep(null)
+  }
+  return true
+}
+/** Tracks without lyrics are looked at again, for when looking them up online has just been turned on. */
+export const recheckWords = () => run('DELETE FROM lyric_moods WHERE scores IS NULL')
 
 let going = false
 export async function analyseAll() {
@@ -71,16 +106,17 @@ export async function analyseAll() {
           const r = await sound.call<{ loudness: number; bpm: number | null; energy: number; peaks: number[]; features: Float32Array }>({ op: 'analyse', path: t.path })
           run(`UPDATE tracks SET loudness=?, bpm=?, energy=?, peaks=?, features=?, analysis='done' WHERE id=?`, r.loudness, r.bpm, r.energy, JSON.stringify(r.peaks), buf(r.features), t.id)
           run('DELETE FROM embeddings WHERE track_id = ?', t.id)
+          run('DELETE FROM lyric_moods WHERE track_id = ?', t.id)
         } catch (e) {
           if ((e as Error).message === 'Stopped.') break
           run(`UPDATE tracks SET analysis='failed' WHERE id=?`, t.id)
         }
       } else {
-        const m = nextEmbedding()
-        if (!m || Date.now() < model.retryAt) break
+        const m = Date.now() < model.retryAt ? undefined : nextEmbedding()
+        if (!m) { if (await readWords()) continue; break }
         try {
-          const v = await withModel(() => sound.call<Float32Array>({ op: 'embed', path: m.path, duration: m.duration }))
-          if (!v) break
+          const v = await withModel(() => sound.call<Float32Array>({ op: 'embed', path: m.path, duration: m.duration }), model)
+          if (!v) continue
           run('INSERT OR REPLACE INTO embeddings (track_id, model, vector) SELECT id, ?, ? FROM tracks WHERE id = ?', MODEL, buf(v), m.id)
         } catch (e) {
           if ((e as Error).message === 'Stopped.') break
@@ -99,7 +135,8 @@ export function analysisProgress() {
   const c = one<{ total: number; done: number; failed: number; embedded: number }>(`SELECT count(*) total, coalesce(sum(analysis = 'done'), 0) done, coalesce(sum(analysis = 'failed'), 0) failed,
     (SELECT count(*) FROM embeddings WHERE model = ?) embedded FROM tracks`, MODEL)!
   const left = c.total - c.failed - c.done + (model.state === 'unavailable' ? 0 : Math.max(0, c.total - c.failed - c.embedded))
-  return { ...c, running: analysisState.running, model: model.state, modelProblem: model.problem, minutesLeft: analysisState.running ? Math.ceil((left * analysisState.perTrackMs) / 60_000) : null }
+  const words = one<{ read: number; checked: number }>('SELECT count(scores) read, count(*) checked FROM lyric_moods WHERE model = ?', WORDS_MODEL)!
+  return { ...c, words: { ...words, on: getSettings().lyricMood, model: wordsModel.state }, running: analysisState.running, model: model.state, modelProblem: model.problem, minutesLeft: analysisState.running ? Math.ceil((left * analysisState.perTrackMs) / 60_000) : null }
 }
 
 /**

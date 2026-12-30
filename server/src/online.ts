@@ -5,6 +5,7 @@ import { extname } from 'node:path'
 import { parseFile } from 'music-metadata'
 import { VERSION } from './config.ts'
 import { one, run } from './db.ts'
+import { fold } from './library.ts'
 import { ffmpeg } from './ffmpeg.ts'
 import { saveCover } from './media.ts'
 import { getSettings } from './settings.ts'
@@ -21,6 +22,20 @@ export function parseLrc(s: string): Line[] {
     for (const m of stamps) out.push({ t: Math.max(0, Number(m[1]) * 60 + Number(m[2].replace(':', '.')) - offset), text })
   }
   return out.sort((a, b) => a.t - b.t)
+}
+
+interface Found { trackName: string; artistName: string; duration: number; syncedLyrics: string | null; plainLyrics: string | null }
+const bare = (s: string) => fold(s).replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+export function sameSong(list: Found[], t: { title: string; artist: string; duration: number }) {
+  const artist = bare(t.artist), title = bare(t.title)
+  if (!artist || !title) return null
+  const same = list.filter((x) => { const a = bare(x.artistName ?? ''); return a && bare(x.trackName ?? '') === title && (a.includes(artist) || artist.includes(a)) && (x.plainLyrics || x.syncedLyrics) })
+    .sort((a, b) => Math.abs(a.duration - t.duration) - Math.abs(b.duration - t.duration))
+  if (!same.length) return null
+  const timed = same.find((x) => x.syncedLyrics && Math.abs(x.duration - t.duration) <= 3)
+  if (timed) return { synced: timed.syncedLyrics, plain: timed.plainLyrics }
+  const x = same.find((x) => x.plainLyrics) ?? same[0]
+  return { synced: null, plain: x.plainLyrics ?? parseLrc(x.syncedLyrics!).map((l) => l.text).join('\n') }
 }
 
 export async function lyricsFor(id: number): Promise<{ lines: Line[]; plain: string | null; source: string } | null> {
@@ -44,8 +59,12 @@ export async function lyricsFor(id: number): Promise<{ lines: Line[]; plain: str
   const q = new URLSearchParams({ track_name: t.title, artist_name: t.artist, album_name: t.album ?? '', duration: String(Math.round(t.duration)) })
   const r = await get(`https://lrclib.net/api/get?${q}`).catch(() => null)
   if (r?.ok) { const j = (await r.json()) as { syncedLyrics?: string; plainLyrics?: string }; return save(j.syncedLyrics ?? null, j.plainLyrics ?? null, j.syncedLyrics || j.plainLyrics ? 'lrclib' : 'none') }
-  if (r?.status === 404) save(null, null, 'none')
-  return null
+  if (r?.status !== 404) return null
+  // Another release of the same song has the same words, but only the same length has the same timing.
+  const found = await get(`https://lrclib.net/api/search?${new URLSearchParams({ track_name: t.title, artist_name: t.artist })}`).catch(() => null)
+  if (!found?.ok) return null
+  const m = sameSong((await found.json()) as Found[], t)
+  return m ? save(m.synced, m.plain, 'lrclib') : save(null, null, 'none')
 }
 
 // --- identifying a file by its sound ---

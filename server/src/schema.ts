@@ -97,6 +97,14 @@ export const embeddings = sqliteTable('embeddings', {
   vector: blob('vector', { mode: 'buffer' }).notNull(),
 })
 
+/** The mood of a track's lyrics. No scores means that no usable lyrics were found when last checked. */
+export const lyricMoods = sqliteTable('lyric_moods', {
+  trackId: integer('track_id').primaryKey().references(() => tracks.id, { onDelete: 'cascade' }),
+  model: text('model').notNull(),
+  scores: text('scores', { mode: 'json' }).$type<number[]>(),
+  checkedAt: time('checked_at'),
+})
+
 export const lyrics = sqliteTable('lyrics', {
   trackId: integer('track_id').primaryKey().references(() => tracks.id, { onDelete: 'cascade' }),
   synced: text('synced'),

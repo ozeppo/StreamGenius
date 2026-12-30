@@ -29,6 +29,8 @@ export function ensureDirs() {
 
 /** The sound model. Vectors are stored with this name, so changing it makes the library be analysed again. */
 export const MODEL = env.CLAP_MODEL ?? 'Xenova/larger_clap_music_and_speech'
+/** Reads the mood of lyrics in about 50 languages. The numbers in mood-weights.json only fit this model. */
+export const WORDS_MODEL = env.WORDS_MODEL ?? 'Xenova/paraphrase-multilingual-mpnet-base-v2'
 
 // The library that runs the model reports usage to Microsoft unless told not to. Set here, before any
 // worker starts, because only the main thread's environment reaches native code.

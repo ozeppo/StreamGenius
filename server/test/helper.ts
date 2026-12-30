@@ -8,6 +8,7 @@ export function sandbox() {
   const root = mkdtempSync(join(tmpdir(), 'sg-test-'))
   process.env.DATA_DIR = join(root, 'data')
   process.env.CLAP_MODEL = 'none/none'
+  process.env.WORDS_MODEL = 'none/none'
   const music = join(root, 'music')
   mkdirSync(music, { recursive: true })
   return { root, music }

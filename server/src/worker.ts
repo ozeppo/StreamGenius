@@ -1,5 +1,5 @@
 import { parentPort } from 'node:worker_threads'
-import { config, MODEL } from './config.ts'
+import { config, MODEL, WORDS_MODEL } from './config.ts'
 import { describe, energyOf, RATE } from './features.ts'
 import { decode, ffmpeg, INPUT } from './ffmpeg.ts'
 
@@ -20,6 +20,8 @@ const lib = () => (hf ??= import('@huggingface/transformers').then((m) => { m.en
 const once = <T>(fn: () => Promise<T>) => { let p: Promise<T> | undefined; return () => (p ??= fn().catch((e) => { p = undefined; throw e })) }
 const audio = once(async () => { const m = await lib(); return { proc: await m.AutoProcessor.from_pretrained(MODEL), model: await m.ClapAudioModelWithProjection.from_pretrained(MODEL, { dtype: 'q8' }) } })
 const words = once(async () => { const m = await lib(); return { tok: await m.AutoTokenizer.from_pretrained(MODEL), model: await m.ClapTextModelWithProjection.from_pretrained(MODEL, { dtype: 'q8' }) } })
+
+const sentences = once(async () => { const m = await lib(); return { tok: await m.AutoTokenizer.from_pretrained(WORDS_MODEL), model: await m.AutoModel.from_pretrained(WORDS_MODEL, { dtype: 'q8' }) } })
 
 export function normalise(v: Float32Array) {
   let s = 0
@@ -49,9 +51,23 @@ async function text(q: string) {
   return normalise(text_embeds.data as Float32Array)
 }
 
-parentPort?.on('message', async (m: { id: number; op: 'analyse' | 'embed' | 'text'; path: string; duration: number; q: string }) => {
+/** One vector for a whole text: the average over its passages. */
+async function meaning(parts: string[]) {
+  const { tok, model } = await sentences()
+  let out: Float32Array | null = null
+  for (const p of parts) {
+    const { last_hidden_state: h } = await model(tok([p], { truncation: true, max_length: 512 }))
+    const [, n, d] = h.dims as number[], v = new Float32Array(d)
+    for (let i = 0; i < n * d; i++) v[i % d] += h.data[i] / n
+    const one = normalise(v)
+    out = out ? out.map((x, i) => x + one[i]) : one
+  }
+  return normalise(out!)
+}
+
+parentPort?.on('message', async (m: { id: number; op: 'analyse' | 'embed' | 'text' | 'meaning'; path: string; duration: number; q: string; parts: string[] }) => {
   try {
-    const value = m.op === 'analyse' ? await analyse(m.path) : m.op === 'embed' ? await embed(m.path, m.duration) : await text(m.q)
+    const value = m.op === 'analyse' ? await analyse(m.path) : m.op === 'embed' ? await embed(m.path, m.duration) : m.op === 'meaning' ? await meaning(m.parts) : await text(m.q)
     parentPort!.postMessage({ id: m.id, value })
   } catch (e) { parentPort!.postMessage({ id: m.id, error: (e as Error).message }) }
 })

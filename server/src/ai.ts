@@ -1,12 +1,13 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { dot, embedText, model, vec, vectors } from './analysis.ts'
-import { MODEL } from './config.ts'
+import { MODEL, WORDS_MODEL } from './config.ts'
 import { all, one } from './db.ts'
+import { soundGap, soundMood, wordsGap } from './mood.ts'
 import { idOf, parse, fail } from './http.ts'
 import { tracksByIds } from './library.ts'
 
-export interface Point { id: number; bpm: number | null; energy: number | null; artistId: number; v: Float32Array | null }
+export interface Point { id: number; bpm: number | null; energy: number | null; artistId: number; v: Float32Array | null; sound?: [number, number] | null; words?: number[] | null }
 
 /** Half and double time feel alike, so 70 and 140 BPM count as close. Returns 0 to 1. */
 export function tempoGap(a: number | null, b: number | null) {
@@ -14,13 +15,19 @@ export function tempoGap(a: number | null, b: number | null) {
   const o = Math.abs(Math.log2(a / b)) % 1
   return Math.min(o, 1 - o) * 2
 }
-/** Cosine distance is stretched by the typical distance in this list, so a playlist of one genre still sorts well. */
+/**
+ * A jump in mood, by sound and by what the lyrics say. Lyrics weigh the most: a song about a funeral and one about
+ * a party can share a beat. An unknown mood counts as a middling jump, so tracks without lyrics are not favoured.
+ */
+export const moodGap = (a: Point, b: Point) => 0.3 * (a.sound && b.sound ? soundGap(a.sound, b.sound) : 0.2) + 1.2 * (a.words && b.words ? wordsGap(a.words, b.words) : 0.25)
+/** Cosine distance is stretched by the typical distance in this list, so a playlist of one genre still sorts well.
+ * Not without limit: between near-identical sounds the differences are noise. */
 export function gapFn(points: Point[]) {
   const sample: number[] = []
   for (let i = 0; i < points.length && sample.length < 400; i++) { const a = points[i].v, b = points[(i * 7 + 3) % points.length].v; if (a && b && a !== b) sample.push(1 - dot(a, b)) }
-  const typical = sample.sort((a, b) => a - b)[sample.length >> 1] || 1
+  const typical = Math.max(0.05, sample.sort((a, b) => a - b)[sample.length >> 1] || 1)
   return (a: Point, b: Point) => 0.6 * (a.v && b.v ? Math.min(2, (1 - dot(a.v, b.v)) / typical) : 1) + 0.2 * tempoGap(a.bpm, b.bpm)
-    + 0.35 * Math.abs((a.energy ?? 50) - (b.energy ?? 50)) / 50 + (a.artistId === b.artistId ? 0.12 : 0)
+    + 0.35 * Math.abs((a.energy ?? 50) - (b.energy ?? 50)) / 50 + (a.artistId === b.artistId ? 0.12 : 0) + moodGap(a, b)
 }
 
 /** Shortest path through the tracks from the first one: nearest neighbour, then untangling crossed stretches (2-opt). */
@@ -50,8 +57,8 @@ export function smoothOrder(points: Point[]): number[] {
 
 function points(ids?: number[]): Point[] {
   const v = vectors(ids)
-  return all<Omit<Point, 'v'>>(`SELECT id, bpm, energy, artist_id artistId FROM tracks ${ids ? 'WHERE id IN (SELECT value FROM json_each(?))' : ''}`, ...(ids ? [JSON.stringify(ids)] : []))
-    .map((p) => ({ ...p, v: v.get(p.id) ?? null }))
+  return all<Omit<Point, 'v' | 'words'> & { words: string | null }>(`SELECT t.id, t.bpm, t.energy, t.artist_id artistId, m.scores words FROM tracks t LEFT JOIN lyric_moods m ON m.track_id = t.id AND m.model = ? ${ids ? 'WHERE t.id IN (SELECT value FROM json_each(?))' : ''}`, WORDS_MODEL, ...(ids ? [JSON.stringify(ids)] : []))
+    .map((p) => { const x = v.get(p.id) ?? null; return { ...p, v: x, sound: soundMood(x, MODEL), words: p.words ? JSON.parse(p.words) : null } })
 }
 
 /** At most `per` tracks by one artist, so a radio does not become an album. */

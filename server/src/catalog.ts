@@ -65,6 +65,7 @@ export async function catalogRoutes(app: FastifyInstance) {
       const album = !b.album ? null : b.album === t.albumTitle ? t.album_id : albumId(b.album, b.artist, b.year ?? null, t.cover)
       run('UPDATE tracks SET title=?, artist_id=?, album_id=?, year=?, track_no=?, edited=1, needs_info=0 WHERE id=?', b.title, artistId(b.artist), album, b.year ?? null, b.trackNo ?? null, id)
       run('DELETE FROM lyrics WHERE track_id = ?', id)
+      run('DELETE FROM lyric_moods WHERE track_id = ?', id)
       reindex('t.id = ?', id)
       tidy()
     })

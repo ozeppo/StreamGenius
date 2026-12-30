@@ -44,7 +44,7 @@ async function order(m: Mode) {
 async function choose(m: Mode) { try { await order(m) } catch (e) { toast.add({ title: (e as Error).message, color: 'error' }) } }
 const play = (at = 0) => p.play(shown.value, { at, mode: mode.value, ordered: true, from: name.value, link: key, original: tracks.value.map((t) => t.id) })
 const modes: [Mode, string][] = [['list', 'In order'], ['random', 'Shuffle'], ['ai', 'AI Shuffle']]
-const info = computed(() => ({ list: kind === 'album' ? 'As on the album.' : 'In the order the tracks were added.', random: 'Fully random, whatever the sound.', ai: 'Neighbouring tracks sound alike, so they flow.' })[mode.value])
+const info = computed(() => ({ list: kind === 'album' ? 'As on the album.' : 'In the order the tracks were added.', random: 'Fully random, whatever the sound.', ai: 'Neighbouring tracks share sound and mood, so they flow.' })[mode.value])
 
 const chart = computed(() => {
   const all = shown.value, n = Math.min(all.length, 60), pts = Array.from({ length: n }, (_, i) => { const t = all[Math.floor((i * all.length) / n)]; return [((i + 0.5) * 1000) / n, 90 - (t.energy ?? 50) * 0.62] })

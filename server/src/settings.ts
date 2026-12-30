@@ -13,13 +13,14 @@ export const settingsSchema = z.object({
   identify: z.boolean(),
   acoustidKey: z.string().trim().max(64),
   lyrics: z.boolean(),
+  lyricMood: z.boolean(),
   backup: z.boolean(),
 })
 export type Settings = z.infer<typeof settingsSchema>
 
 const defaults: Settings = {
   serverName: 'StreamGenius', watch: true, qualityHome: 'original', qualityAway: '160', loudness: true, cacheLimitGb: 20,
-  analyse: true, analysisPaused: false, identify: false, acoustidKey: '', lyrics: false, backup: true,
+  analyse: true, analysisPaused: false, identify: false, acoustidKey: '', lyrics: false, lyricMood: true, backup: true,
 }
 
 export function getSettings(): Settings {
