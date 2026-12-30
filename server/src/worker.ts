@@ -3,7 +3,7 @@ import { config } from './config.ts'
 import { describe, energyOf, RATE } from './features.ts'
 import { decode, ffmpeg, INPUT } from './ffmpeg.ts'
 
-export const MODEL = process.env.CLAP_MODEL ?? 'Xenova/clap-htsat-unfused'
+export const MODEL = process.env.CLAP_MODEL ?? 'Xenova/larger_clap_music_and_speech'
 const LONGEST = 1200
 
 async function analyse(path: string) {

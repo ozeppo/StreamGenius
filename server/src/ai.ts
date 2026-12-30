@@ -87,6 +87,21 @@ function mix(key: MixId) {
   return picks.sort((a, b) => (a.energy! - b.energy!) * m.dir).map((p) => p.id)
 }
 
+const phrase = (q: string) => `This is a ${q} song.`
+const NEUTRAL = ['music', 'calm', 'loud', 'electronic', 'acoustic guitar', 'piano', 'vocal', 'drum', 'orchestral', 'bass', 'happy', 'sad', 'fast', 'slow', 'noise']
+let neutral: Float32Array | null = null
+/** Some tracks sit close to every description. Their average closeness is taken off, so they do not crowd the results. */
+async function neutralVector() {
+  if (neutral) return neutral
+  let sum: Float32Array | null = null
+  for (const q of NEUTRAL) {
+    const v = await embedText(phrase(q))
+    if (!v) return null
+    sum = sum ? sum.map((x, i) => x + v[i]) : v
+  }
+  return (neutral = sum!.map((x) => x / NEUTRAL.length))
+}
+
 export async function aiRoutes(app: FastifyInstance) {
   const ids = z.array(z.number().int().positive()).min(1).max(5000)
   app.post('/api/shuffle', async (req) => {
@@ -126,9 +141,10 @@ export async function aiRoutes(app: FastifyInstance) {
     const { q } = parse(z.object({ q: z.string().trim().min(3).max(200) }), req.query)
     const rows = all<{ track_id: number; vector: Buffer; artistId: number }>('SELECT e.track_id, e.vector, t.artist_id artistId FROM embeddings e JOIN tracks t ON t.id = e.track_id WHERE e.model = ?', MODEL)
     if (rows.length < 5) return { state: model.state === 'unavailable' ? 'unavailable' : 'learning', tracks: [] }
-    const v = await embedText(`This audio is ${q} music`).catch(() => null)
-    if (!v) return { state: 'unavailable', tracks: [] }
-    const best = rows.map((r) => ({ id: r.track_id, s: dot(v, vec(r.vector)) })).sort((a, b) => b.s - a.s).slice(0, 12)
+    const v = await embedText(phrase(q)).catch(() => null), n = v && (await neutralVector().catch(() => null))
+    if (!v || !n) return { state: 'unavailable', tracks: [] }
+    const wanted = v.map((x, i) => x - n[i])
+    const best = rows.map((r) => ({ id: r.track_id, s: dot(wanted, vec(r.vector)) })).sort((a, b) => b.s - a.s).slice(0, 12)
     return { state: 'ready', tracks: tracksByIds(req.user.id, best.map((b) => b.id)) }
   })
 }
