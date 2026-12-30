@@ -1,0 +1,29 @@
+services:
+  streamgenius:
+    build:
+      context: .
+      args:
+        SG_COMMIT: "${SG_COMMIT:-}"
+        SG_REPO: "${SG_REPO:-}"
+        SG_BRANCH: "${SG_BRANCH:-}"
+    image: streamgenius:2
+    container_name: streamgenius
+    restart: unless-stopped
+    init: true
+    user: "${PUID:-1000}:${PGID:-1000}"
+    ports:
+      - "${PORT:-8420}:8420"
+    volumes:
+      - "${DATA_PATH:-./data}:/data"
+      # Read-only: StreamGenius never changes your music files.
+      - "${MUSIC_PATH:-./music}:/music:ro"
+      # How an update is going. Written by the update script on your machine.
+      - "./.update:/update:ro"
+    environment:
+      UPDATE_DIR: /update
+      TRUST_PROXY: "${TRUST_PROXY:-false}"
+      MAX_UPLOAD_MB: "${MAX_UPLOAD_MB:-1024}"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL

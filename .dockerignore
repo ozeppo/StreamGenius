@@ -1,0 +1,10 @@
+.git
+.github
+docs
+**/node_modules
+**/dist
+data
+music
+.env
+.update
+build.json

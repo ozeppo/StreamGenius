@@ -1,0 +1,16 @@
+{
+  "name": "streamgenius",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=22.18" },
+  "workspaces": ["server", "web"],
+  "scripts": {
+    "dev": "npm run dev -w server & npm run dev -w web",
+    "build": "npm run build -w web",
+    "start": "npm start -w server",
+    "check": "npm run check -w server && npm run check -w web",
+    "test": "npm test -w server"
+  }
+}
