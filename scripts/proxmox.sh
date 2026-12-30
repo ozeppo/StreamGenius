@@ -42,10 +42,15 @@ done
 command -v pct >/dev/null && command -v pveam >/dev/null || die "This is not a Proxmox VE host. On Ubuntu or Debian, use install-docker.sh."
 
 # --- what this host offers ---
-stores=$(pvesm status --content rootdir | awk 'NR > 1 && $3 == "active" { print $1, $2, int($6 / 1048576) }')
-[ -n "$stores" ] || die "No storage on this host can hold containers. Allow them on one under Datacenter, Storage."
-TEMPLATES=$(pvesm status --content vztmpl | awk 'NR > 1 && $3 == "active" { print $1; exit }')
-[ -n "$TEMPLATES" ] || die "No storage accepts container templates. Allow them on one under Datacenter, Storage."
+# Proxmox complains about every storage it cannot reach, such as a pool that is gone. The others still work.
+trouble=$(mktemp)
+storages() { pvesm status --content "$1" 2>>"$trouble" || true; }
+stores=$(storages rootdir | awk 'NR > 1 && $3 == "active" { print $1, $2, int($6 / 1048576) }')
+TEMPLATES=$(storages vztmpl | awk 'NR > 1 && $3 == "active" && !found { print $1; found = 1 }')
+said=$(grep . "$trouble" | sort -u || true)
+rm -f "$trouble"
+[ -n "$stores" ] || die "No storage on this host can hold containers. Allow them on one under Datacenter, Storage.${said:+ Proxmox says: $said}"
+[ -n "$TEMPLATES" ] || die "No storage accepts container templates. Allow them on one under Datacenter, Storage.${said:+ Proxmox says: $said}"
 names=$(cut -d' ' -f1 <<<"$stores")
 [ -n "$STORAGE" ] || STORAGE=$(grep -x local-lvm <<<"$names" || head -n 1 <<<"$names")
 bridges=$(for b in /sys/class/net/*/bridge; do [ ! -e "$b" ] || basename "$(dirname "$b")"; done | grep '^vmbr' || true)
@@ -100,10 +105,9 @@ ask() { # ask VARIABLE "Title" "Question" [--passwordbox]
   done
 }
 ask_storage() {
-  [ "$(wc -l <<<"$stores")" -gt 1 ] || return 0
   local items=() n t f
   while read -r n t f; do items+=("$n" "$(printf '%-9s %6s GB free' "$t" "$f")"); done <<<"$stores"
-  STORAGE=$(box --title "Storage" --default-item "$STORAGE" --menu "Where should the disk of the container go?" 18 68 8 "${items[@]}") || cancel
+  STORAGE=$(box --title "Storage" --default-item "$STORAGE" --menu "Where should the disk of the container go? Storage that Proxmox cannot reach right now is not listed." 18 68 8 "${items[@]}") || cancel
 }
 ask_disk() { ask DISK "Disk size" "How many gigabytes should the container get?
 
@@ -154,7 +158,7 @@ EOF
 }
 if [ "$MENUS" -eq 1 ]; then
   choice=$(box --title "StreamGenius" --menu "This creates a new container and runs StreamGenius in it as a service. You add music afterwards, in the app." 15 68 3 \
-    default "Default settings, only asks for the disk" advanced "Choose everything yourself" cancel "Do nothing") || cancel
+    default "Default settings, only asks for storage and disk size" advanced "Choose everything yourself" cancel "Do nothing") || cancel
   case "$choice" in default) ask_storage; ask_disk ;; advanced) advanced ;; *) cancel ;; esac
 fi
 for v in ID NAME STORAGE DISK CORES MEMORY IP PORT MUSIC; do wrong=$("bad_$v" "${!v}"); [ -z "$wrong" ] || die "$wrong"; done

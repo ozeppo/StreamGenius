@@ -52,7 +52,7 @@ Run this in the shell of the Proxmox host:
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/ozeppo/StreamGenius/main/scripts/proxmox.sh)"
 ```
 
-A menu asks for the disk size, or for everything if you choose the advanced settings: storage, processor, memory, network, port and password. It then creates an unprivileged Debian 12 container, runs StreamGenius in it as a system service and shows the address to open. You add music afterwards, in the app.
+A menu asks for the storage and the disk size, or for everything if you choose the advanced settings: processor, memory, network, port and password. It then creates an unprivileged Debian 12 container, runs StreamGenius in it as a system service and shows the address to open. You add music afterwards, in the app.
 
 Uploaded music is kept on the container's disk. To make it 50 GB larger later, with your container's ID in place of 105:
 
