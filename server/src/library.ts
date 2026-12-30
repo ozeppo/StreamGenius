@@ -70,10 +70,27 @@ export async function importFile(path: string, folderId: number, d: Details = {}
           track_no=excluded.track_no, disc_no=excluded.disc_no, genre=excluded.genre, year=excluded.year, edited=excluded.edited, needs_info=excluded.needs_info, analysis='pending'
         RETURNING id`, ...file, ...info, path)!.id
     }
+    run('DELETE FROM matches WHERE track_id = ?', id)
     reindex('t.id = ?', id)
     return id
   })
 }
+
+export interface Edit { title: string; artist: string; album?: string | null; year?: number | null; trackNo?: number | null }
+/** Details from a person, or found by sound. Kept apart from the file, and a rescan leaves them alone. */
+export const saveDetails = (id: number, b: Edit, found?: { cover: string | null }) => tx(() => {
+  const t = one<{ album_id: number | null; albumTitle: string | null; albumArtist: string | null; cover: string | null }>(
+    'SELECT t.album_id, al.title albumTitle, ar.name albumArtist, al.cover FROM tracks t LEFT JOIN albums al ON al.id = t.album_id LEFT JOIN artists ar ON ar.id = al.artist_id WHERE t.id = ?', id)
+  if (!t) return fail(404, 'That track does not exist.')
+  // The same album title keeps its album, so tracks on a compilation stay together. Once the artist is found, "Unknown artist" is no reason to stay.
+  const stay = b.album === t.albumTitle && !(found && t.albumArtist === 'Unknown artist')
+  const album = !b.album ? null : stay ? t.album_id : albumId(b.album, b.artist, b.year ?? null, t.cover ?? found?.cover ?? null)
+  if (stay && t.album_id && found?.cover) run('UPDATE albums SET cover = coalesce(cover, ?) WHERE id = ?', found.cover, t.album_id)
+  run('UPDATE tracks SET title=?, artist_id=?, album_id=?, year=?, track_no=?, edited=1, needs_info=0 WHERE id=?', b.title, artistId(b.artist), album, b.year ?? null, b.trackNo ?? null, id)
+  for (const table of ['lyrics', 'lyric_moods', 'matches']) run(`DELETE FROM ${table} WHERE track_id = ?`, id)
+  reindex('t.id = ?', id)
+  tidy()
+})
 
 // --- folders -------------------------------------------------------------------------------
 

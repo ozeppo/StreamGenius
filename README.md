@@ -116,7 +116,7 @@ Set `TRUST_PROXY=true` as well. Without it every listener looks like they are at
 - Sound analysis and reading lyrics for mood run on your server. Your music is never sent anywhere, and the usage reports of the library that runs the sound model are switched off.
 - Two models are downloaded once from Hugging Face: LAION CLAP for sound (200 MB) and a multilingual text model for lyrics (280 MB). Without the first there is no search by description, and AI Shuffle uses the simpler built-in analysis. Without the second, mood comes from sound alone. Each can be turned off in the settings.
 - Mood from lyrics is a hint, not a verdict: irony and slang can fool it. It works best when most tracks have lyrics.
-- Fetching lyrics (LRCLIB) and identifying untagged files (AcoustID, needs a free key) are off until you turn them on. Lyrics send the artist, title, album and length of every track that has no lyrics of its own; identifying sends a fingerprint of the sound.
+- Fetching lyrics (LRCLIB) and identifying untagged files (AcoustID, needs a free key) are off until you turn them on. Lyrics send the artist, title, album and length of every track that has no lyrics of its own; identifying sends a fingerprint of the sound, for new uploads and, when you start it under Server, for tracks already in your library. Your files are never changed.
 
 ## Backup
 

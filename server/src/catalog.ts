@@ -7,7 +7,7 @@ import { can } from './auth.ts'
 import { config } from './config.ts'
 import { all, one, run, tx } from './db.ts'
 import { fail, idOf, parse } from './http.ts'
-import { albumId, albumList, artistId, ftsQuery, reindex, tidy, trackList, tracksByIds } from './library.ts'
+import { albumList, ftsQuery, saveDetails, tidy, trackList, tracksByIds } from './library.ts'
 import { saveCover } from './media.ts'
 
 const ids = z.array(z.number().int().positive()).min(1).max(5000)
@@ -57,18 +57,7 @@ export async function catalogRoutes(app: FastifyInstance) {
     const id = idOf(req)
     const b = parse(z.object({ title: z.string().trim().min(1, 'Enter a title.').max(300), artist: z.string().trim().min(1, 'Enter an artist.').max(300),
       album: z.string().trim().max(300).nullish(), year: z.number().int().min(1000).max(3000).nullish(), trackNo: z.number().int().min(1).max(999).nullish() }), req.body)
-    const t = one<{ album_id: number | null; albumTitle: string | null; albumArtist: string | null; cover: string | null }>(
-      'SELECT t.album_id, al.title albumTitle, ar.name albumArtist, al.cover FROM tracks t LEFT JOIN albums al ON al.id = t.album_id LEFT JOIN artists ar ON ar.id = al.artist_id WHERE t.id = ?', id)
-    if (!t) return fail(404, 'That track does not exist.')
-    tx(() => {
-      // The same album title keeps its album, so tracks on a compilation stay together.
-      const album = !b.album ? null : b.album === t.albumTitle ? t.album_id : albumId(b.album, b.artist, b.year ?? null, t.cover)
-      run('UPDATE tracks SET title=?, artist_id=?, album_id=?, year=?, track_no=?, edited=1, needs_info=0 WHERE id=?', b.title, artistId(b.artist), album, b.year ?? null, b.trackNo ?? null, id)
-      run('DELETE FROM lyrics WHERE track_id = ?', id)
-      run('DELETE FROM lyric_moods WHERE track_id = ?', id)
-      reindex('t.id = ?', id)
-      tidy()
-    })
+    saveDetails(id, b)
     return tracksByIds(req.user.id, [id])[0]
   })
   app.delete('/api/tracks/:id', { config: { admin: true } }, async (req) => {

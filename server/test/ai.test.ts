@@ -66,7 +66,7 @@ test('AcoustID answers are read, preferring a proper album', async () => {
   const { bestMatch } = await import('../src/online.ts')
   const id = '11111111-2222-3333-4444-555555555555'
   expect(bestMatch({ results: [{ score: 0.4, recordings: [{ title: 'No', artists: [{ name: 'X' }] }] }, { score: 0.95, recordings: [{ title: 'Yes', artists: [{ name: 'A', joinphrase: ' & ' }, { name: 'B' }],
-    releasegroups: [{ title: 'Hits', type: 'Album', secondarytypes: ['Compilation'] }, { id, title: 'Real', type: 'Album' }] }] }] })).toEqual({ score: 0.95, title: 'Yes', artist: 'A & B', album: 'Real', group: id })
+    releasegroups: [{ title: 'Hits', type: 'Album', secondarytypes: ['Compilation'] }, { id, title: 'Real', type: 'Album' }] }] }] })).toEqual({ score: 0.95, sure: true, title: 'Yes', artist: 'A & B', album: 'Real', group: id })
   expect(bestMatch({ results: [] })).toBeNull()
 })
 

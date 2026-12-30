@@ -8,6 +8,7 @@ import { analyseAll, analysisProgress, analysisState, stopHelpers, recheckWords 
 import { config, dataDir, VERSION } from './config.ts'
 import { all, one, openDb, run, sqlite } from './db.ts'
 import { fail, idOf, parse } from './http.ts'
+import { stopIdentifying } from './identify.ts'
 import { addFolder, folders, isUploadFolder, refreshWatcher, removeFolder, scan, scanState, uploadFolder } from './library.ts'
 import { getSettings, saveSettings, settingsSchema } from './settings.ts'
 import { cacheFiles, playing, trimCache } from './stream.ts'
@@ -43,6 +44,7 @@ async function restore(name: string) {
   while (analysisState.running) await new Promise((r) => setTimeout(r, 50))
   if (!existsSync(file)) copyMissing()
   // Nothing below awaits, so no request can land between closing the database and opening it again.
+  stopIdentifying()
   sqlite.close()
   for (const s of ['-wal', '-shm']) rmSync(config.dbFile + s, { force: true })
   copyFileSync(file, config.dbFile)

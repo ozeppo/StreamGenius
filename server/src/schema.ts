@@ -97,6 +97,16 @@ export const embeddings = sqliteTable('embeddings', {
   vector: blob('vector', { mode: 'buffer' }).notNull(),
 })
 
+/** What AcoustID said about a track without tags, kept until a person confirms it. */
+export const matches = sqliteTable('matches', {
+  trackId: integer('track_id').primaryKey().references(() => tracks.id, { onDelete: 'cascade' }),
+  status: text('status', { enum: ['review', 'none', 'failed'] }).notNull(),
+  title: text('title'),
+  artist: text('artist'),
+  album: text('album'),
+  cover: text('cover'),
+})
+
 /** The mood of a track's lyrics. No scores means that no usable lyrics were found when last checked. */
 export const lyricMoods = sqliteTable('lyric_moods', {
   trackId: integer('track_id').primaryKey().references(() => tracks.id, { onDelete: 'cascade' }),

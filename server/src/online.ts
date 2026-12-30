@@ -68,32 +68,47 @@ export async function lyricsFor(id: number): Promise<{ lines: Line[]; plain: str
 }
 
 // --- identifying a file by its sound ---
-export interface Match { score: number; title: string; artist: string; album: string | null; cover: string | null }
+/** sure: the sound matches closely and points to one song only, so nobody has to check it. */
+export interface Match { score: number; sure: boolean; title: string; artist: string; album: string | null; cover: string | null }
+/** The service could not be asked, as opposed to an answer that it does not know the sound. */
+export class LookupError extends Error {}
 let last = 0
-export async function identify(path: string): Promise<Match | null> {
+export async function identify(path: string, name = ''): Promise<Match | null> {
   const { identify: on, acoustidKey } = getSettings()
   if (!on || !acoustidKey) return null
   const { stdout } = await ffmpeg(['-json', path], { bin: 'fpcalc', stdout: true, timeoutMs: 60_000 })
+    .catch((e) => { throw e?.code === 'ENOENT' ? new LookupError('The fpcalc program is missing on the server. It comes with the package libchromaprint-tools.') : e })
   const fp = JSON.parse(stdout.toString()) as { duration: number; fingerprint: string }
   // AcoustID allows three requests a second.
   const wait = last + 350 - Date.now()
   last = Math.max(Date.now(), last + 350)
   if (wait > 0) await new Promise((r) => setTimeout(r, wait))
+  const away = () => new LookupError('AcoustID is not answering. Try again later.')
   const r = await fetch('https://api.acoustid.org/v2/lookup', { method: 'POST', signal: AbortSignal.timeout(15_000), headers: { 'user-agent': `StreamGenius/${VERSION}` },
-    body: new URLSearchParams({ client: acoustidKey, format: 'json', meta: 'recordings releasegroups compress', duration: String(Math.round(fp.duration)), fingerprint: fp.fingerprint }) })
-  if (!r.ok) return null
-  const m = bestMatch(await r.json())
+    body: new URLSearchParams({ client: acoustidKey, format: 'json', meta: 'recordings releasegroups compress', duration: String(Math.round(fp.duration)), fingerprint: fp.fingerprint }) }).catch(() => { throw away() })
+  const j = (await r.json().catch(() => null)) as any
+  if (j?.status !== 'ok') {
+    const code = j?.error?.code
+    if (code === 4) throw new LookupError('AcoustID did not accept the key. Check it in the settings.')
+    if (code === 3) throw new Error('AcoustID could not read the fingerprint.')
+    throw away()
+  }
+  const m = bestMatch(j, name)
   if (!m) return null
   const { group, ...rest } = m
   const art = group ? await get(`https://coverartarchive.org/release-group/${group}/front-500`).catch(() => null) : null
-  return { ...rest, cover: art?.ok ? await saveCover(new Uint8Array(await art.arrayBuffer())) : null }
+  return { ...rest, cover: art?.ok ? await art.arrayBuffer().then((b) => saveCover(new Uint8Array(b))).catch(() => null) : null }
 }
-export function bestMatch(j: any): (Omit<Match, 'cover'> & { group: string | null }) | null {
-  for (const res of [...(j?.results ?? [])].sort((a: any, b: any) => b.score - a.score)) {
-    const rec = res.recordings?.find((x: any) => x.title && x.artists?.length)
-    if (!rec) continue
-    const groups = rec.releasegroups ?? [], g = groups.find((x: any) => x.type === 'Album' && !x.secondarytypes?.length) ?? groups[0]
-    return { score: res.score, title: rec.title, artist: rec.artists.map((a: any) => a.name + (a.joinphrase ?? '')).join('').trim(), album: g?.title ?? null, group: /^[0-9a-f-]{36}$/.test(g?.id ?? '') ? g.id : null }
-  }
-  return null
+/** One sound can be linked to several songs, some of them by mistake. The file name helps to choose. */
+export function bestMatch(j: any, name = ''): (Omit<Match, 'cover'> & { group: string | null }) | null {
+  const results = [...(j?.results ?? [])].map((r: any) => ({ score: r.score as number, songs: (r.recordings ?? []).filter((x: any) => x.title && x.artists?.length) as any[] }))
+    .filter((r) => r.songs.length).sort((a, b) => b.score - a.score)
+  if (!results.length) return null
+  const { score } = results[0], hint = ` ${bare(name)} `, by = (x: any) => x.artists.map((a: any) => a.name + (a.joinphrase ?? '')).join('').trim()
+  const inName = (s: string) => !!bare(s) && hint.includes(` ${bare(s)} `)
+  const narrow = (list: any[], f: (x: any) => boolean) => { const some = list.filter(f); return some.length ? some : list }
+  const songs = narrow(narrow(results.filter((r) => r.score >= score - 0.05).flatMap((r) => r.songs), (x) => inName(x.title)), (x) => inName(by(x)))
+  const rec = songs[0], different = new Set(songs.map((x) => `${bare(x.title) || x.title}|${bare(by(x)) || by(x)}`)).size
+  const groups = rec.releasegroups ?? [], g = groups.find((x: any) => x.type === 'Album' && !x.secondarytypes?.length) ?? groups[0]
+  return { score, sure: score > 0.9 && different === 1, title: rec.title, artist: by(rec), album: g?.title ?? null, group: /^[0-9a-f-]{36}$/.test(g?.id ?? '') ? g.id : null }
 }
