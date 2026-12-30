@@ -166,12 +166,14 @@ for v in ID NAME STORAGE DISK CORES MEMORY IP PORT MUSIC; do wrong=$("bad_$v" "$
 if [ "$MENUS" -eq 1 ]; then box --title "Create this container?" --yesno "$(summary)" 14 68 || cancel; fi
 
 # --- work, with one line for each step and the details in a log ---
-printf '\n%sStreamGenius%s\n%s\n\n' "$bold" "$off" "$(summary)"
+printf '\n%sStreamGenius%s\n%s\n\nKeep this console open until it is finished.\n\n' "$bold" "$off" "$(summary)"
 LOG=$(mktemp /tmp/streamgenius-XXXXXX.log)
-created=0
+created=0 finished=0
 finish() {
   code=$?
-  [ "$code" -ne 0 ] || { rm -f "$LOG"; exit 0; }
+  # Not judged by the code alone: when the console closes, it is that of whatever ran last.
+  [ "$finished" -eq 0 ] || { rm -f "$LOG"; exit 0; }
+  [ "$code" -ne 0 ] || code=1
   echo "The full log is in $LOG" >&2
   [ "$created" -eq 1 ] || exit "$code"
   if [ "$MENUS" -eq 1 ] && box --title "The installation did not finish" --defaultno --yesno "Remove container $ID again?
@@ -187,6 +189,7 @@ Choose No to keep it and look inside with: pct enter $ID" 12 68; then
 }
 trap finish EXIT
 trap 'exit 130' INT TERM
+trap 'MENUS=0; exit 129' HUP
 step() { # step "What happens" command...
   local text=$1 pid i=0 marks='|/-\' detail started=$SECONDS
   shift
@@ -265,6 +268,7 @@ step "Finishing" comforts
 if [ -n "$MUSIC" ] && ! in_ct su -s /bin/sh streamgenius -c 'ls /music >/dev/null 2>&1'; then
   echo "Note: the container may not read $MUSIC. Let everyone read it on this host: chmod -R o+rX '$MUSIC'"
 fi
+finished=1
 address=$(in_ct hostname -I | awk '{ print $1 }')
 cat <<EOF
 
