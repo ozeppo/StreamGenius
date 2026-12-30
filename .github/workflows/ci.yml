@@ -1,0 +1,31 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg shellcheck
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+      - run: shellcheck -S warning scripts/*.sh
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t streamgenius:test .
+      - run: |
+          docker run -d --name sg -p 8420:8420 streamgenius:test
+          for i in $(seq 30); do curl -fs http://127.0.0.1:8420/api/health && exit 0; sleep 1; done
+          docker logs sg; exit 1

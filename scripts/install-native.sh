@@ -29,7 +29,7 @@ if [ "$("$NODE/bin/node" -v 2>/dev/null || true)" != "$version" ]; then
   mkdir "$tmp/node" && tar -xJf "$tmp/$file" -C "$tmp/node" --strip-components 1
   rm -rf "$NODE" && mv "$tmp/node" "$NODE"
 fi
-export PATH="$NODE/bin:$PATH" ONNXRUNTIME_NODE_INSTALL=skip ONNXRUNTIME_NODE_INSTALL_CUDA=skip
+export PATH="$NODE/bin:$PATH"
 
 if [ -d "$APP/.git" ]; then
   say "Updating StreamGenius"

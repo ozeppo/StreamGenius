@@ -1,8 +1,6 @@
 FROM node:22-bookworm-slim AS build
 WORKDIR /app
-# Without this, a GPU library of several hundred MB would be downloaded and never used.
-ENV ONNXRUNTIME_NODE_INSTALL=skip ONNXRUNTIME_NODE_INSTALL_CUDA=skip
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json .npmrc ./
 COPY server/package.json server/
 COPY web/package.json web/
 RUN npm ci --no-audit --no-fund
