@@ -29,3 +29,7 @@ export function ensureDirs() {
 
 /** The sound model. Vectors are stored with this name, so changing it makes the library be analysed again. */
 export const MODEL = env.CLAP_MODEL ?? 'Xenova/larger_clap_music_and_speech'
+
+// The library that runs the model reports usage to Microsoft unless told not to. Set here, before any
+// worker starts, because only the main thread's environment reaches native code.
+env.ORT_DISABLE_TELEMETRY = '1'

@@ -113,7 +113,7 @@ Set `TRUST_PROXY=true` as well. Without it every listener looks like they are at
 ## Your files and your privacy
 
 - StreamGenius only reads your music folders. Edits to titles and covers are kept in its database, and uploads go to a separate folder.
-- Sound analysis runs on your server. Your music is never sent anywhere.
+- Sound analysis runs on your server. Your music is never sent anywhere, and the usage reports of the library that runs the sound model are switched off.
 - The sound model (LAION CLAP) is downloaded once from Hugging Face. Without it everything works except search by description, and AI Shuffle uses the simpler built-in analysis.
 - Fetching lyrics (LRCLIB) and identifying untagged files (AcoustID, needs a free key) are off until you turn them on. Lyrics send the artist, title, album and length; identifying sends a fingerprint of the sound.
 
