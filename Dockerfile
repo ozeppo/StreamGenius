@@ -7,7 +7,7 @@ RUN npm ci --no-audit --no-fund
 COPY . .
 # After the build only the server's own packages are needed.
 RUN npm run build && rm -rf node_modules && npm ci --omit=dev --workspace server --no-audit --no-fund \
-  && rm -rf node_modules/onnxruntime-node/bin/napi-*/darwin node_modules/onnxruntime-node/bin/napi-*/win32
+  && rm -rf node_modules/onnxruntime-node/bin/napi-*/darwin node_modules/onnxruntime-node/bin/napi-*/win32 node_modules/onnxruntime-web
 
 FROM node:22-bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libchromaprint-tools ca-certificates && rm -rf /var/lib/apt/lists/*
