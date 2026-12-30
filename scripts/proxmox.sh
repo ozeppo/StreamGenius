@@ -66,7 +66,8 @@ say "Getting the Debian 12 template"
 pveam update >/dev/null || true
 template=$(pveam available --section system | awk '$2 ~ /^debian-12-standard/ { print $2 }' | sort -V | tail -n 1)
 [ -n "$template" ] || die "Proxmox does not offer a Debian 12 template right now. Check the host's internet connection."
-pveam list "$TEMPLATES" | grep -q -- "$template" || pveam download "$TEMPLATES" "$template"
+have=$(pveam list "$TEMPLATES")
+grep -qF -- "$template" <<<"$have" || pveam download "$TEMPLATES" "$template"
 
 say "Creating container $ID"
 created=0
