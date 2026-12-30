@@ -5,6 +5,7 @@ import { ago, api, bytes, device, get, plural, post } from '../api'
 import Cover from '../components/Cover.vue'
 import Ln from '../components/Ln.vue'
 import ServerHead from '../components/ServerHead.vue'
+import Updates from '../components/Updates.vue'
 const d = ref<any>(null), toast = useToast(), err = ref('')
 let timer: any
 const since = (t: number) => (ago(t) === 'Now' ? 'just now' : ago(t).toLowerCase())
@@ -19,6 +20,7 @@ const model = computed(() => { const x = a.value; return x.model === 'unavailabl
 </script>
 <template>
   <ServerHead />
+  <Updates />
   <p v-if="err" class="bad" role="alert">{{ err }}</p>
   <template v-if="d">
     <section class="between"><div><p style="font-size: 19px; font-weight: 650">{{ d.scan.problem ? 'A folder needs attention.' : 'Everything is running.' }}</p><p v-if="d.scan.problem" style="margin-top: 4px; color: var(--warn)">{{ d.scan.problem }}</p><p class="mut" style="margin-top: 4px">Version {{ d.version }}, up for {{ up }}. {{ plural(d.library.tracks, 'track') }}, {{ plural(d.library.albums, 'album') }}, {{ plural(d.users, 'account') }}.</p></div><RouterLink v-if="d.library.needsInfo" to="/server/untagged" class="tx" style="color: var(--warn); display: flex; align-items: center">{{ plural(d.library.needsInfo, 'track') }} without a title or artist tag</RouterLink></section>

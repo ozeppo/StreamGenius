@@ -48,6 +48,7 @@ button:not(:disabled), select, summary { cursor: pointer }
 .dockw { position: absolute; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom) / 2) }
 .bar { display: flex; align-items: center; gap: 26px; padding: 14px 20px 14px 14px; border-radius: 26px; border: 1px solid rgb(255 255 255 / 0.13); background: var(--dock); box-shadow: 0 14px 34px -10px rgb(0 0 0 / 0.6) }
 .now { display: flex; align-items: center; gap: 16px; width: 262px; min-width: 0 }
+.new { padding: 3px 9px; border-radius: 10px; background: var(--green); color: var(--deep); font-size: 12px; font-weight: 700 } .nav .new { margin-left: auto } .new.dot { position: absolute; top: -2px; right: -4px; width: 10px; height: 10px; padding: 0; border-radius: 50% }
 .tabbar { margin-top: 8px; padding: 4px 6px; border-radius: 24px; border: 1px solid var(--line); background: var(--panel) }
 .tabbar a { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 54px; font-size: 12px; font-weight: 550; color: var(--mut) } .tabbar a.active { color: var(--green); font-weight: 700 }
 

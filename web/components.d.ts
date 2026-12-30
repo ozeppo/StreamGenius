@@ -25,6 +25,7 @@ declare module 'vue' {
     ServerHead: typeof import('./src/components/ServerHead.vue')['default']
     TrackMenu: typeof import('./src/components/TrackMenu.vue')['default']
     TrackTable: typeof import('./src/components/TrackTable.vue')['default']
+    Updates: typeof import('./src/components/Updates.vue')['default']
     Wave: typeof import('./src/components/Wave.vue')['default']
   }
 }

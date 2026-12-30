@@ -20,6 +20,9 @@ COPY --from=build /app/server/src ./server/src
 COPY --from=build /app/server/migrations ./server/migrations
 COPY --from=build /app/web/dist ./web/dist
 RUN mkdir -p /data /music && chown node:node /data
+# What this copy was built from, so the app can tell when there is something newer. Last, so it does not undo the cache.
+ARG SG_COMMIT="" SG_REPO="" SG_BRANCH=""
+RUN printf '{"commit":"%s","repo":"%s","branch":"%s"}\n' "$SG_COMMIT" "$SG_REPO" "$SG_BRANCH" > build.json
 USER node
 VOLUME /data
 EXPOSE 8420

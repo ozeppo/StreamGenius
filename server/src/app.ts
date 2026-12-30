@@ -15,6 +15,7 @@ import { lyricsFor } from './online.ts'
 import { adminRoutes, recent } from './server-admin.ts'
 import { getSettings } from './settings.ts'
 import { streamRoutes } from './stream.ts'
+import { updateRoutes } from './updates.ts'
 import { uploadRoutes } from './uploads.ts'
 import { userRoutes } from './users.ts'
 
@@ -37,7 +38,7 @@ export async function buildApp(log = false) {
   authHook(app)
 
   app.get('/api/health', { config: { public: true } }, async () => ({ ok: true }))
-  for (const r of [authRoutes, userRoutes, catalogRoutes, streamRoutes, aiRoutes, uploadRoutes, identifyRoutes, adminRoutes]) await app.register(r)
+  for (const r of [authRoutes, userRoutes, catalogRoutes, streamRoutes, aiRoutes, uploadRoutes, identifyRoutes, updateRoutes, adminRoutes]) await app.register(r)
   app.get('/api/tracks/:id/lyrics', async (req) => ({ lyrics: await lyricsFor(idOf(req)), searching: getSettings().lyrics }))
   app.get('/api/history', async (req) => tracksByIds(req.user.id, recent(req.user.id)))
   app.get('/api/player', async () => ({ loudness: getSettings().loudness }))

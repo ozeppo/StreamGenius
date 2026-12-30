@@ -44,6 +44,9 @@ const quality = [{ value: 'original', label: 'Original' }, { value: '256', label
       <Ln label="Read mood from lyrics" about="Helps AI Shuffle keep a song about loss away from a party track. Runs on this server and downloads a second model of 280 MB once."><USwitch :model-value="s.lyricMood" size="lg" aria-label="Read mood from lyrics" @update:model-value="set('lyricMood', $event)" /></Ln>
       <Ln label="Fetch lyrics" about="Looks up title and artist on LRCLIB for every track whose file has no lyrics of its own."><USwitch :model-value="s.lyrics" size="lg" aria-label="Fetch lyrics" @update:model-value="set('lyrics', $event)" /></Ln>
     </Grp>
+    <Grp title="Updates" about="New versions of StreamGenius.">
+      <Ln label="Look for updates" about="Asks GitHub twice a day. Nothing is installed until an administrator starts it under Overview."><USwitch :model-value="s.updates" size="lg" aria-label="Look for updates" @update:model-value="set('updates', $event)" /></Ln>
+    </Grp>
     <Grp title="Backups" about="Accounts, playlists and settings. Music files are not included.">
       <Ln label="Daily backup" about="The last 7 are kept."><USwitch :model-value="s.backup" size="lg" aria-label="Daily backup" @update:model-value="set('backup', $event)" /></Ln>
       <Ln label="Restore" about="Replaces current accounts and playlists."><button type="button" class="btn" :disabled="!d.backups.length" @click="err = ''; pick = d.backups[0].name; restoring = true">Choose backup</button></Ln>

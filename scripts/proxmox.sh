@@ -100,4 +100,4 @@ fi
 address=$(pct exec "$ID" -- hostname -I | awk '{ print $1 }')
 say "Done: http://$address:8420"
 echo "    Open it now to create the administrator account: until you do, anyone on your network could."
-echo "    Update later with: pct exec $ID -- streamgenius-update"
+echo "    Update later in the app, under Server, or with: pct exec $ID -- streamgenius-update"

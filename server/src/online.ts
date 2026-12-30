@@ -1,4 +1,5 @@
-// The only file that talks to other services. Each one is off until an administrator turns it on.
+// The only file that talks to other services. Each one is off until an administrator turns it on,
+// except looking for updates, which sends nothing about the library and can be turned off.
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
@@ -65,6 +66,21 @@ export async function lyricsFor(id: number): Promise<{ lines: Line[]; plain: str
   if (!found?.ok) return null
   const m = sameSong((await found.json()) as Found[], t)
   return m ? save(m.synced, m.plain, 'lrclib') : save(null, null, 'none')
+}
+
+// --- updates of StreamGenius itself ---
+export interface Changes { available: boolean; commits: { title: string; at: string }[] }
+/** What the branch has that the installed commit does not. */
+export async function changesSince(repo: string, commit: string, branch: string): Promise<Changes> {
+  const r = await get(`https://api.github.com/repos/${repo}/compare/${commit}...${branch.split('/').map(encodeURIComponent).join('/')}`).catch(() => null)
+  if (!r) throw new LookupError('GitHub is not answering. Try again later.')
+  if (r.status === 403 || r.status === 429) throw new LookupError('GitHub has had too many questions from your network. Try again in an hour.')
+  if (r.status === 404) throw new LookupError('GitHub does not know the installed version. It may come from a changed copy.')
+  if (!r.ok) throw new LookupError('GitHub is not answering properly. Try again later.')
+  const j = (await r.json()) as { status: string; commits: { parents: unknown[]; commit: { message: string; committer: { date: string } } }[] }
+  // "diverged" means that the history was rewritten: the installed commit is gone from the branch.
+  return { available: j.status === 'ahead' || j.status === 'diverged',
+    commits: j.commits.filter((c) => c.parents.length < 2).reverse().slice(0, 12).map((c) => ({ title: c.commit.message.split('\n')[0].slice(0, 200), at: c.commit.committer.date })) }
 }
 
 // --- identifying a file by its sound ---

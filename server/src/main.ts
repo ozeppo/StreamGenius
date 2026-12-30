@@ -4,6 +4,7 @@ import { config, dataDir, ensureDirs, VERSION } from './config.ts'
 import { openDb, run, sqlite } from './db.ts'
 import { refreshWatcher, scan, stopWatcher, uploadFolder } from './library.ts'
 import { backupIfDue } from './server-admin.ts'
+import { checkIfDue } from './updates.ts'
 import { resumeUploads } from './uploads.ts'
 
 ensureDirs()
@@ -16,10 +17,12 @@ uploadFolder()
 refreshWatcher()
 resumeUploads()
 void scan()
+void checkIfDue()
 const hourly = () => {
   run('DELETE FROM sessions WHERE expires_at < ?', Date.now())
   run('DELETE FROM invites WHERE expires_at < ?', Date.now())
   backupIfDue().catch((e) => console.error('Backup failed:', e.message))
+  void checkIfDue()
   void scan().then(() => analyseAll())
 }
 setTimeout(hourly, 60_000)

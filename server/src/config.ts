@@ -19,6 +19,10 @@ export const config = {
   cacheDir: `${dataDir}/cache`,
   stagingDir: `${dataDir}/staging`,
   backupDir: `${dataDir}/backups`,
+  // Where the update script on the machine reports to. Unset when the app cannot start updates.
+  updateDir: env.UPDATE_DIR ? resolve(env.UPDATE_DIR) : '',
+  updateRequest: `${dataDir}/update-request`,
+  buildFile: resolve(import.meta.dirname, '../../build.json'),
   modelDir: resolve(env.MODEL_DIR ?? `${dataDir}/models`),
 }
 

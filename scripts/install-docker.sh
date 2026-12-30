@@ -20,6 +20,7 @@ Run it again at any time to update. Your settings and data are kept.
 EOF
 }
 
+ARGS=("$@")
 MUSIC="" DATA="" PORT="" YES=0
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -60,10 +61,16 @@ if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; t
 fi
 docker info >/dev/null 2>&1 || die "Docker is installed but not running. Try: systemctl start docker"
 
-if [ -d "$DIR/.git" ]; then
-  say "Updating $DIR"
+OLD="${SG_OLD:-}"
+if [ -n "$OLD" ]; then
+  : # Already downloaded: this is the new version of the script, started just below.
+elif [ -d "$DIR/.git" ]; then
+  say "Downloading the update"
+  OLD=$(git -C "$DIR" rev-parse HEAD)
   git -C "$DIR" fetch -q --depth 1 origin "$BRANCH"
   git -C "$DIR" checkout -q --detach FETCH_HEAD || die "Files in $DIR were changed by hand. Undo the changes there, then run this again."
+  # The new version may need other steps, so its own script goes on from here.
+  SG_OLD="$OLD" exec bash "$DIR/scripts/install-docker.sh" ${ARGS[@]+"${ARGS[@]}"}
 else
   [ ! -e "$DIR" ] || [ -z "$(ls -A "$DIR")" ] || die "$DIR already exists and is not StreamGenius."
   say "Downloading StreamGenius to $DIR"
@@ -88,20 +95,45 @@ else
   printf 'PORT=%s\nMUSIC_PATH="%s"\nDATA_PATH="%s"\nPUID=%s\nPGID=%s\nTRUST_PROXY=false\nMAX_UPLOAD_MB=1024\n' "$PORT" "$MUSIC" "$DATA" "$owner" "$group" >"$ENV_FILE"
 fi
 
-say "Building and starting (the first time takes a few minutes)"
 cd "$DIR"
-docker compose up -d --build
-
 port=$(sed -n 's/^PORT=//p' "$ENV_FILE")
-for _ in $(seq 60); do
-  if curl -fs --noproxy '*' "http://127.0.0.1:$port/api/health" >/dev/null 2>&1; then
-    ip=$(hostname -I 2>/dev/null | awk '{print $1}')
-    say "StreamGenius is running: http://${ip:-localhost}:$port"
-    echo "    Open it now to create the administrator account: until you do, anyone on your network could."
-    echo "    Update later with: sudo bash $DIR/scripts/install-docker.sh"
-    exit 0
+data=$(sed -n 's/^DATA_PATH=//p' "$ENV_FILE" | sed 's/^"\(.*\)"$/\1/')
+case "$data" in /*) ;; *) data="$DIR/${data#./}" ;; esac
+healthy() {
+  for _ in $(seq 60); do
+    if curl -fs --noproxy '*' "http://127.0.0.1:$port/api/health" >/dev/null 2>&1; then return 0; fi
+    sleep 1
+  done
+  return 1
+}
+SG_COMMIT=$(git rev-parse HEAD) SG_REPO=$REPO SG_BRANCH=$BRANCH SG_DIR=$DIR
+export SG_COMMIT SG_REPO SG_BRANCH SG_DIR
+install -d -m 755 .update
+
+# The version in use keeps running while the new one is built, and is kept in case the new one fails.
+# It needs a name of its own, because Docker may delete an image that has lost its name.
+before=""
+if [ -n "$OLD" ] && docker tag streamgenius:2 streamgenius:previous 2>/dev/null; then before=streamgenius:previous; fi
+forget() { [ -z "$before" ] || docker image rm "$before" >/dev/null 2>&1 || true; }
+back() { [ -z "$OLD" ] || git checkout -q --detach "$OLD"; }
+say "Building (this takes a few minutes)"
+docker compose build || { back; forget; die "The new version could not be built. Nothing was changed."; }
+say "Starting"
+if ! docker compose up -d || ! healthy; then
+  docker compose logs --tail 30 || true
+  if [ -n "$before" ]; then
+    say "Going back to the version before"
+    back
+    docker tag "$before" streamgenius:2 && docker compose up -d --no-build && healthy || die "The new version did not start, and neither did the one before. The lines above say why."
+    forget
+    die "The new version did not start, so the one before is running again."
   fi
-  sleep 1
-done
-docker compose logs --tail 30
-die "StreamGenius did not start. The lines above say why."
+  die "StreamGenius did not start. The lines above say why."
+fi
+forget
+bash scripts/setup-updater.sh "$DIR/.update" "$data/update-request" "$DIR/scripts/install-docker.sh"
+
+ip=$(hostname -I 2>/dev/null | awk '{print $1}')
+say "StreamGenius is running: http://${ip:-localhost}:$port"
+[ -n "$OLD" ] || echo "    Open it now to create the administrator account: until you do, anyone on your network could."
+echo "    Update later in the app, under Server, or with: sudo streamgenius-update"

@@ -8,3 +8,5 @@ logs
 /data
 /music
 server/data
+/.update
+/build.json

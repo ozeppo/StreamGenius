@@ -42,7 +42,7 @@ It installs Docker if it is missing, asks for your music folder and port, then b
 sudo bash install-docker.sh --music /srv/music --port 8420 --yes
 ```
 
-Run the script again to update. Settings and data are kept.
+Settings and data are kept when you update, see [Updating](#updating).
 
 ### Proxmox VE
 
@@ -57,12 +57,6 @@ bash proxmox.sh --music /tank/music
 ```
 
 `--music` shares a folder of the host with the container, read-only. Leave it out if you will upload music in the app. `bash proxmox.sh --help` lists the options for storage, disk, memory, network and address. The script shows what it will create and asks first.
-
-To update, with your container's ID in place of 105:
-
-```bash
-pct exec 105 -- streamgenius-update
-```
 
 ### Docker Compose by hand
 
@@ -79,6 +73,26 @@ docker compose up -d --build
 ### Ubuntu or Debian without Docker
 
 `sudo bash scripts/install-native.sh` sets up the same systemd service that the Proxmox container uses. Its settings are in `/etc/streamgenius.env`, its data in `/var/lib/streamgenius`.
+
+## Updating
+
+StreamGenius looks for a newer version on GitHub twice a day. When there is one, administrators see it in the menu and can read what changed and install it under **Server**. The version in use keeps playing while the new one is built, then the server restarts, which takes about a minute. A backup is made first, and if the new version does not start, the one before comes back.
+
+The app gets no extra rights for this. It leaves an empty file in its data folder, and a systemd unit set up by the install script does the update as root, always from the repository chosen at installation. To switch it off on the machine: `sudo systemctl disable --now streamgenius-update.path`.
+
+You can also start it by hand:
+
+```bash
+sudo streamgenius-update
+```
+
+On a Proxmox host, with your container's ID in place of 105:
+
+```bash
+pct exec 105 -- streamgenius-update
+```
+
+If you started Docker Compose by hand, there is no update button. Run `git pull && docker compose up -d --build`, or run `scripts/install-docker.sh` for a copy that updates itself.
 
 ## Settings
 
@@ -117,6 +131,7 @@ Set `TRUST_PROXY=true` as well. Without it every listener looks like they are at
 - Two models are downloaded once from Hugging Face: LAION CLAP for sound (200 MB) and a multilingual text model for lyrics (280 MB). Without the first there is no search by description, and AI Shuffle uses the simpler built-in analysis. Without the second, mood comes from sound alone. Each can be turned off in the settings.
 - Mood from lyrics is a hint, not a verdict: irony and slang can fool it. It works best when most tracks have lyrics.
 - Fetching lyrics (LRCLIB) and identifying untagged files (AcoustID, needs a free key) are off until you turn them on. Lyrics send the artist, title, album and length of every track that has no lyrics of its own; identifying sends a fingerprint of the sound, for new uploads and, when you start it under Server, for tracks already in your library. Your files are never changed.
+- Looking for updates asks GitHub about the version you have. GitHub sees your address, nothing about your library. You can turn it off in the settings.
 
 ## Backup
 
