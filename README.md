@@ -46,17 +46,21 @@ Settings and data are kept when you update, see [Updating](#updating).
 
 ### Proxmox VE
 
-Run this in the shell of the Proxmox host. It creates an unprivileged Debian 12 container and installs StreamGenius in it, without Docker.
+Run this in the shell of the Proxmox host:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ozeppo/StreamGenius/main/scripts/proxmox.sh -o proxmox.sh
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/ozeppo/StreamGenius/main/scripts/proxmox.sh)"
 ```
+
+A menu asks for the disk size, or for everything if you choose the advanced settings: storage, processor, memory, network, port and password. It then creates an unprivileged Debian 12 container, runs StreamGenius in it as a system service and shows the address to open. You add music afterwards, in the app.
+
+Uploaded music is kept on the container's disk. To make it 50 GB larger later, with your container's ID in place of 105:
 
 ```bash
-bash proxmox.sh --music /tank/music
+pct resize 105 rootfs +50G
 ```
 
-`--music` shares a folder of the host with the container, read-only. Leave it out if you will upload music in the app. `bash proxmox.sh --help` lists the options for storage, disk, memory, network and address. The script shows what it will create and asks first.
+To skip the menus, or to share a folder of the host with the container, download the script and see `bash proxmox.sh --help`.
 
 ### Docker Compose by hand
 
@@ -89,7 +93,7 @@ sudo streamgenius-update
 On a Proxmox host, with your container's ID in place of 105:
 
 ```bash
-pct exec 105 -- streamgenius-update
+pct exec 105 -- update
 ```
 
 If you started Docker Compose by hand, there is no update button. Run `git pull && docker compose up -d --build`, or run `scripts/install-docker.sh` for a copy that updates itself.
