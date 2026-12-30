@@ -1,0 +1,21 @@
+services:
+  streamgenius:
+    build: .
+    image: streamgenius:2
+    container_name: streamgenius
+    restart: unless-stopped
+    init: true
+    user: "${PUID:-1000}:${PGID:-1000}"
+    ports:
+      - "${PORT:-8420}:8420"
+    volumes:
+      - "${DATA_PATH:-./data}:/data"
+      # Read-only: StreamGenius never changes your music files.
+      - "${MUSIC_PATH:-./music}:/music:ro"
+    environment:
+      TRUST_PROXY: "${TRUST_PROXY:-false}"
+      MAX_UPLOAD_MB: "${MAX_UPLOAD_MB:-1024}"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL

@@ -52,6 +52,7 @@ function startSession(req: FastifyRequest, reply: FastifyReply, userId: number, 
   const t = token()
   const expiresAt = Date.now() + (keep ? 90 : 1) * DAY
   db.insert(sessions).values({ tokenHash: sha(t), userId, userAgent: String(req.headers['user-agent'] ?? '').slice(0, 300), expiresAt }).run()
+  run('UPDATE users SET last_active_at = ? WHERE id = ?', Date.now(), userId)
   reply.setCookie(COOKIE, t, { path: '/', httpOnly: true, sameSite: 'lax', secure: req.protocol === 'https', ...(keep ? { expires: new Date(expiresAt) } : {}) })
 }
 

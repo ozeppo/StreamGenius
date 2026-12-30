@@ -13,6 +13,8 @@ import { getSettings } from './settings.ts'
 const MIME: Record<string, string> = { '.mp3': 'audio/mpeg', '.flac': 'audio/flac', '.m4a': 'audio/mp4', '.m4b': 'audio/mp4', '.alac': 'audio/mp4', '.aac': 'audio/aac', '.ogg': 'audio/ogg', '.oga': 'audio/ogg', '.opus': 'audio/ogg',
   '.wav': 'audio/wav', '.aif': 'audio/aiff', '.aiff': 'audio/aiff', '.wma': 'audio/x-ms-wma', '.ape': 'audio/x-ape', '.wv': 'audio/x-wavpack' }
 
+export const codecName = (c: string) => (/layer 3/.test(c) ? 'MP3' : /mpeg-4|aac/.test(c) ? 'AAC' : /pcm/.test(c) ? 'WAV' : c.split(/[ /]/)[0].toUpperCase())
+
 /** Reads "bytes=a-b". Returns null when the whole file should be sent, false when the range is impossible. */
 export function parseRange(header: string | undefined, size: number): { start: number; end: number } | null | false {
   const m = header?.match(/^bytes=(\d*)-(\d*)$/)
@@ -88,7 +90,7 @@ export async function streamRoutes(app: FastifyInstance) {
     const small = !t.lossless && t.bitrate !== null && want !== 'original' && t.bitrate <= Number(want) * 1000 * 1.1
     const original = q.original === '1' && (want === 'original' || small)
     const kbps = want === 'original' ? '256' : want
-    return { t, original, format: q.format, kbps, label: original ? `Original ${t.codec.split(/[ /]/)[0].toUpperCase()}`.trim() : `${q.format === 'opus' ? 'Opus' : 'AAC'}, ${kbps} kbps` }
+    return { t, original, format: q.format, kbps, label: original ? `Original ${codecName(t.codec)}`.trim() : `${q.format === 'opus' ? 'Opus' : 'AAC'}, ${kbps} kbps` }
   }
 
   app.get('/api/tracks/:id/stream', async (req, reply) => {

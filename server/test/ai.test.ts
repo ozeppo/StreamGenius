@@ -9,6 +9,8 @@ beforeAll(async () => {
   const wav = ['-c:a', 'pcm_s16le']
   song(join(music, 'a.wav'), click(120), {}, wav); song(join(music, 'b.wav'), click(122), {}, wav); song(join(music, 'c.wav'), click(90), {}, wav)
   song(join(music, 'd.wav'), 'sine=220:d=20', {}, [...wav, '-af', 'volume=-30dB']); song(join(music, 'e.wav'), 'sine=233:d=20', {}, [...wav, '-af', 'volume=-28dB'])
+  // A full-scale 1 kHz tone in one channel measures about -3 LUFS by definition.
+  song(join(music, 'f.wav'), "aevalsrc='0.99*sin(2*PI*997*t)':s=44100:d=20", {}, wav)
   const { as } = await start()
   admin = await setup(as, music)
   await (await import('../src/library.ts')).scan()
@@ -26,7 +28,7 @@ test('tempo, energy and loudness come out right', async () => {
   expect(Math.min(Math.abs(t.c.bpm - 90), Math.abs(t.c.bpm - 180))).toBeLessThan(2)
   expect(t.d.bpm).toBeNull()
   expect(t.a.energy).toBeGreaterThan(t.d.energy + 20)
-  expect(t.a.gain).toBeLessThan(0)
+  expect(t.f.gain).toBeGreaterThan(-13.6); expect(t.f.gain).toBeLessThan(-12.4)
   expect(t.d.gain).toBe(0)
 })
 
