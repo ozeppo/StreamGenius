@@ -5,7 +5,8 @@ COPY server/package.json server/
 COPY web/package.json web/
 RUN npm ci --no-audit --no-fund
 COPY . .
-RUN npm run build && npm prune --omit=dev --workspace server --include-workspace-root --no-audit --no-fund \
+# After the build only the server's own packages are needed.
+RUN npm run build && rm -rf node_modules && npm ci --omit=dev --workspace server --no-audit --no-fund \
   && rm -rf node_modules/onnxruntime-node/bin/napi-*/darwin node_modules/onnxruntime-node/bin/napi-*/win32
 
 FROM node:22-bookworm-slim
@@ -14,7 +15,9 @@ WORKDIR /app
 ENV NODE_ENV=production DATA_DIR=/data MUSIC_DIR=/music PORT=8420
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/server ./server
+COPY --from=build /app/server/package.json ./server/
+COPY --from=build /app/server/src ./server/src
+COPY --from=build /app/server/migrations ./server/migrations
 COPY --from=build /app/web/dist ./web/dist
 RUN mkdir -p /data /music && chown node:node /data
 USER node

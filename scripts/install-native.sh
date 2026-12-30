@@ -43,7 +43,9 @@ say "Building (this takes a few minutes)"
 cd "$APP"
 npm ci --no-audit --no-fund --loglevel=error
 npm run build --silent
-npm prune --omit=dev --no-audit --no-fund --loglevel=error
+# After the build only the server's own packages are needed.
+rm -rf node_modules
+npm ci --omit=dev --workspace server --no-audit --no-fund --loglevel=error
 
 id streamgenius >/dev/null 2>&1 || useradd --system --home-dir "$DATA" --shell /usr/sbin/nologin streamgenius
 install -d -o streamgenius -g streamgenius -m 750 "$DATA"
@@ -81,7 +83,7 @@ systemctl restart streamgenius
 
 port=$(sed -n 's/^PORT=//p' "$ENV_FILE")
 for _ in $(seq 60); do
-  if curl -fs --noproxy '*' "http://127.0.0.1:$port/api/health" >/dev/null 2>&1; then
+  if systemctl is-active -q streamgenius && curl -fs --noproxy '*' "http://127.0.0.1:$port/api/health" >/dev/null 2>&1; then
     say "StreamGenius is running: http://$(hostname -I | awk '{print $1}'):$port"
     exit 0
   fi
