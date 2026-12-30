@@ -1,9 +1,9 @@
+import { MODEL } from './config.ts'
 import { Worker } from 'node:worker_threads'
 import { all, one, run } from './db.ts'
 import { getSettings } from './settings.ts'
 import { onScanned } from './library.ts'
 
-export const MODEL = process.env.CLAP_MODEL ?? 'Xenova/clap-htsat-unfused'
 
 class Helper {
   worker: Worker | null = null

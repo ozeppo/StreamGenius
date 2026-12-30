@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { dot, embedText, model, MODEL, vec, vectors } from './analysis.ts'
+import { dot, embedText, model, vec, vectors } from './analysis.ts'
+import { MODEL } from './config.ts'
 import { all, one } from './db.ts'
 import { idOf, parse, fail } from './http.ts'
 import { tracksByIds } from './library.ts'

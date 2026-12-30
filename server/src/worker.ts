@@ -1,15 +1,14 @@
 import { parentPort } from 'node:worker_threads'
-import { config } from './config.ts'
+import { config, MODEL } from './config.ts'
 import { describe, energyOf, RATE } from './features.ts'
 import { decode, ffmpeg, INPUT } from './ffmpeg.ts'
 
-export const MODEL = process.env.CLAP_MODEL ?? 'Xenova/larger_clap_music_and_speech'
 const LONGEST = 1200
 
 async function analyse(path: string) {
   const [pcm, meter] = await Promise.all([
     decode(path, RATE, { seconds: LONGEST }),
-    ffmpeg([...INPUT.map((a) => (a === 'error' ? 'info' : a)), '-i', `file:${path}`, '-t', String(LONGEST), '-map', '0:a:0', '-vn', '-af', 'ebur128=framelog=quiet', '-f', 'null', '-']),
+    ffmpeg([...INPUT.map((a) => (a === 'error' ? 'info' : a)), '-i', `file:${path}`, '-t', String(LONGEST), '-map', '0:a:0', '-vn', '-af', 'ebur128=framelog=verbose', '-f', 'null', '-']),
   ])
   const loudness = Math.max(-70, Number(meter.stderr.match(/I:\s*(-?[\d.]+) LUFS(?![\s\S]*I:\s)/)?.[1] ?? -23))
   const f = describe(pcm)

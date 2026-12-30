@@ -26,3 +26,6 @@ export function ensureDirs() {
   for (const d of [dataDir, config.uploadDir, config.coverDir, config.cacheDir, config.stagingDir, config.backupDir, config.modelDir])
     mkdirSync(d, { recursive: true })
 }
+
+/** The sound model. Vectors are stored with this name, so changing it makes the library be analysed again. */
+export const MODEL = env.CLAP_MODEL ?? 'Xenova/larger_clap_music_and_speech'
